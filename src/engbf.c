@@ -13,7 +13,7 @@
 #include <sys/wait.h>
 #endif
 
-#define ENGBF_VERSION "1.0.0"
+#define ENGBF_VERSION "1.1.0"
 #define TAPE_SIZE 30000
 
 /* -------------------------------------------------------------------------
@@ -587,65 +587,77 @@ static bool parse_program(const char *source, Program *out) {
 }
 
 /* -------------------------------------------------------------------------
- * Execution Engine
+ * Persistent VM State & Execution Engine
  * ------------------------------------------------------------------------- */
 
-static int execute_program(const Program *prog) {
-    unsigned char *tape = (unsigned char *)calloc(TAPE_SIZE, 1);
-    if (!tape) {
-        fprintf(stderr, "Error: Out of memory allocating tape\n");
-        return 1;
-    }
-    int ptr = 0;
+typedef struct {
+    unsigned char *tape;
+    int ptr;
+} VmState;
 
+static bool vm_init(VmState *vm) {
+    vm->tape = (unsigned char *)calloc(TAPE_SIZE, 1);
+    if (!vm->tape) {
+        fprintf(stderr, "Error: Out of memory allocating tape\n");
+        return false;
+    }
+    vm->ptr = 0;
+    return true;
+}
+
+static void vm_free(VmState *vm) {
+    free(vm->tape);
+    vm->tape = NULL;
+    vm->ptr = 0;
+}
+
+static int execute_program(const Program *prog, VmState *vm) {
     for (size_t ip = 0; ip < prog->count; ip++) {
         const Instr *ins = &prog->items[ip];
         switch (ins->kind) {
             case OP_RIGHT:
-                ptr++;
-                if (ptr >= TAPE_SIZE) {
+                if (vm->ptr + 1 >= TAPE_SIZE) {
                     fprintf(stderr, "Error [line %d]: Memory pointer out of bounds (upper limit %d)\n", ins->line, TAPE_SIZE - 1);
-                    free(tape);
                     return 1;
                 }
+                vm->ptr++;
                 break;
 
             case OP_LEFT:
-                ptr--;
-                if (ptr < 0) {
+                if (vm->ptr - 1 < 0) {
                     fprintf(stderr, "Error [line %d]: Memory pointer out of bounds (below 0)\n", ins->line);
-                    free(tape);
                     return 1;
                 }
+                vm->ptr--;
                 break;
 
             case OP_UP:
-                tape[ptr]++;
+                vm->tape[vm->ptr]++;
                 break;
 
             case OP_DOWN:
-                tape[ptr]--;
+                vm->tape[vm->ptr]--;
                 break;
 
             case OP_SHOW:
-                putchar((int)tape[ptr]);
+                putchar((int)vm->tape[vm->ptr]);
                 fflush(stdout);
                 break;
 
             case OP_ASK: {
                 int ch = getchar();
-                tape[ptr] = (ch == EOF) ? 0 : (unsigned char)ch;
+                vm->tape[vm->ptr] = (ch == EOF) ? 0 : (unsigned char)ch;
                 break;
             }
 
             case OP_LOOP:
-                if (tape[ptr] == 0) {
+                if (vm->tape[vm->ptr] == 0) {
                     ip = ins->jump;
                 }
                 break;
 
             case OP_END:
-                if (tape[ptr] != 0) {
+                if (vm->tape[vm->ptr] != 0) {
                     ip = ins->jump;
                 }
                 break;
@@ -655,7 +667,6 @@ static int execute_program(const Program *prog) {
                 char err_buf[256];
                 if (!eval_calc(ins->arg1, &val, err_buf, sizeof(err_buf))) {
                     fprintf(stderr, "Error [line %d]: %s\n", ins->line, err_buf);
-                    free(tape);
                     return 1;
                 }
                 if (fabs(val) < 1e-12) val = 0.0;
@@ -667,7 +678,6 @@ static int execute_program(const Program *prog) {
                 FILE *fp = fopen(ins->arg1, "ab");
                 if (!fp) {
                     fprintf(stderr, "Error [line %d]: Failed to open note file '%s'\n", ins->line, ins->arg1);
-                    free(tape);
                     return 1;
                 }
                 fprintf(fp, "%s\n", ins->arg2);
@@ -680,7 +690,6 @@ static int execute_program(const Program *prog) {
                 char *content = read_file_all(ins->arg1, NULL);
                 if (!content) {
                     fprintf(stderr, "Error [line %d]: File not found or unreadable: '%s'\n", ins->line, ins->arg1);
-                    free(tape);
                     return 1;
                 }
                 fputs(content, stdout);
@@ -695,7 +704,6 @@ static int execute_program(const Program *prog) {
                 FILE *fp = fopen(ins->arg1, "wb");
                 if (!fp) {
                     fprintf(stderr, "Error [line %d]: Failed to create HTML file '%s'\n", ins->line, ins->arg1);
-                    free(tape);
                     return 1;
                 }
                 fputs(ins->arg2, fp);
@@ -715,7 +723,6 @@ static int execute_program(const Program *prog) {
                 char *escaped = json_escape(ins->arg2);
                 if (!escaped) {
                     fprintf(stderr, "Error [line %d]: Out of memory\n", ins->line);
-                    free(tape);
                     return 1;
                 }
                 size_t json_cap = strlen(escaped) + 32;
@@ -723,7 +730,6 @@ static int execute_program(const Program *prog) {
                 if (!payload) {
                     free(escaped);
                     fprintf(stderr, "Error [line %d]: Out of memory\n", ins->line);
-                    free(tape);
                     return 1;
                 }
                 snprintf(payload, json_cap, "{\"content\":\"%s\"}", escaped);
@@ -736,7 +742,6 @@ static int execute_program(const Program *prog) {
                     free(q_payload);
                     free(q_url);
                     fprintf(stderr, "Error [line %d]: Out of memory\n", ins->line);
-                    free(tape);
                     return 1;
                 }
 
@@ -746,7 +751,6 @@ static int execute_program(const Program *prog) {
                     free(q_payload);
                     free(q_url);
                     fprintf(stderr, "Error [line %d]: Out of memory\n", ins->line);
-                    free(tape);
                     return 1;
                 }
                 snprintf(cmd, cmd_cap,
@@ -764,7 +768,145 @@ static int execute_program(const Program *prog) {
         }
     }
 
-    free(tape);
+    return 0;
+}
+
+static int run_source(const char *source, VmState *vm) {
+    Program prog;
+    if (!parse_program(source, &prog)) {
+        return 1;
+    }
+    int rc = execute_program(&prog, vm);
+    program_free(&prog);
+    return rc;
+}
+
+/* -------------------------------------------------------------------------
+ * REPL mode (engbf with no arguments)
+ * ------------------------------------------------------------------------- */
+
+static int count_loop_balance(const char *line) {
+    int delta = 0;
+    size_t i = 0;
+    size_t len = strlen(line);
+    bool in_str = false;
+
+    while (i < len) {
+        char ch = line[i];
+        if (in_str) {
+            if (ch == '\\' && i + 1 < len) {
+                i += 2;
+                continue;
+            }
+            if (ch == '"') in_str = false;
+            i++;
+            continue;
+        }
+        if (ch == '#') break;
+        if (ch == '"') {
+            in_str = true;
+            i++;
+            continue;
+        }
+        if (isalpha((unsigned char)ch) || ch == '_') {
+            size_t start = i;
+            while (i < len && (isalnum((unsigned char)line[i]) || line[i] == '_')) i++;
+            size_t wlen = i - start;
+            char word[64];
+            if (wlen < sizeof(word)) {
+                memcpy(word, &line[start], wlen);
+                word[wlen] = '\0';
+                if (eb_strcasecmp(word, "LOOP") == 0) delta++;
+                else if (eb_strcasecmp(word, "END") == 0) delta--;
+            }
+            continue;
+        }
+        i++;
+    }
+    return delta;
+}
+
+static int run_repl(void) {
+    VmState vm;
+    if (!vm_init(&vm)) return 1;
+
+    printf("engbf %s REPL (type 'exit' to quit)\n", ENGBF_VERSION);
+    fflush(stdout);
+
+    char line[4096];
+    char *buffer = NULL;
+    size_t buf_len = 0;
+    int loop_depth = 0;
+
+    for (;;) {
+        printf(loop_depth > 0 ? "...   " : "engbf> ");
+        fflush(stdout);
+
+        if (!fgets(line, sizeof(line), stdin)) {
+            putchar('\n');
+            break;
+        }
+
+        /* Trim leading/trailing whitespace to detect exit/empty line */
+        char *start = line;
+        while (*start && isspace((unsigned char)*start)) start++;
+        size_t slen = strlen(start);
+        while (slen > 0 && isspace((unsigned char)start[slen - 1])) slen--;
+        start[slen] = '\0';
+
+        if (loop_depth == 0) {
+            if (slen == 0) continue;
+            if ((slen == 4 && eb_strcasecmp(start, "exit") == 0) ||
+                (slen == 4 && eb_strcasecmp(start, "quit") == 0)) {
+                break;
+            }
+            if (slen == 6 && eb_strcasecmp(start, "--help") == 0) {
+                printf("Commands: RIGHT LEFT UP DOWN SHOW ASK LOOP END CALC NOTE READ WEB RUN BOT | exit\n");
+                continue;
+            }
+        }
+
+        /* Append line to pending buffer */
+        size_t add_len = strlen(line);
+        char *grown = (char *)realloc(buffer, buf_len + add_len + 1);
+        if (!grown) {
+            fprintf(stderr, "Error: Out of memory in REPL\n");
+            free(buffer);
+            vm_free(&vm);
+            return 1;
+        }
+        buffer = grown;
+        memcpy(buffer + buf_len, line, add_len + 1);
+        buf_len += add_len;
+
+        loop_depth += count_loop_balance(line);
+        if (loop_depth < 0) {
+            /* Let parser report unmatched END with line number */
+            loop_depth = 0;
+        }
+
+        if (loop_depth == 0) {
+            bool had_show = false;
+            Program prog;
+            if (parse_program(buffer, &prog)) {
+                for (size_t i = 0; i < prog.count; i++) {
+                    if (prog.items[i].kind == OP_SHOW) had_show = true;
+                }
+                execute_program(&prog, &vm);
+                if (had_show) {
+                    putchar('\n');
+                    fflush(stdout);
+                }
+                program_free(&prog);
+            }
+            free(buffer);
+            buffer = NULL;
+            buf_len = 0;
+        }
+    }
+
+    free(buffer);
+    vm_free(&vm);
     return 0;
 }
 
@@ -776,9 +918,11 @@ static void print_help(const char *prog) {
     printf(
         "engbf %s - English Extended Brainfuck interpreter\n\n"
         "Usage:\n"
-        "  %s <file.eb>      Run an engbf script\n"
-        "  %s --version      Print version information\n"
-        "  %s --help         Print this help message\n\n"
+        "  %s                 Start interactive REPL mode\n"
+        "  %s <file.eb>       Run an engbf script\n"
+        "  %s -c \"<code>\"     Execute engbf command(s) directly\n"
+        "  %s --version       Print version information\n"
+        "  %s --help          Print this help message\n\n"
         "Basic commands (case-insensitive):\n"
         "  RIGHT             Move memory pointer right (30,000 cells)\n"
         "  LEFT              Move memory pointer left\n"
@@ -795,14 +939,17 @@ static void print_help(const char *prog) {
         "  WEB  \"file\" \"html\"     Create an HTML file\n"
         "  RUN  \"command\"         Run an external command and print exit code\n"
         "  BOT  \"url\"  \"msg\"      Send Discord webhook message via curl\n",
-        ENGBF_VERSION, prog, prog, prog
+        ENGBF_VERSION, prog, prog, prog, prog, prog
     );
 }
 
 int main(int argc, char **argv) {
+    /* Keep eb_strdup referenced cleanly */
+    (void)eb_strdup;
+
+    /* No arguments -> Interactive REPL */
     if (argc < 2) {
-        print_help(argv[0]);
-        return 1;
+        return run_repl();
     }
 
     if (strcmp(argv[1], "--version") == 0 || strcmp(argv[1], "-v") == 0) {
@@ -815,6 +962,19 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    /* Inline execution: engbf -c "CALC \"10+20\"" */
+    if (strcmp(argv[1], "-c") == 0) {
+        if (argc < 3) {
+            fprintf(stderr, "Error: -c requires a command string\n");
+            return 1;
+        }
+        VmState vm;
+        if (!vm_init(&vm)) return 1;
+        int rc = run_source(argv[2], &vm);
+        vm_free(&vm);
+        return rc;
+    }
+
     const char *path = argv[1];
     char *source = read_file_all(path, NULL);
     if (!source) {
@@ -822,17 +982,13 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    /* Keep eb_strdup referenced cleanly */
-    (void)eb_strdup;
-
-    Program prog;
-    if (!parse_program(source, &prog)) {
+    VmState vm;
+    if (!vm_init(&vm)) {
         free(source);
         return 1;
     }
+    int rc = run_source(source, &vm);
     free(source);
-
-    int rc = execute_program(&prog);
-    program_free(&prog);
+    vm_free(&vm);
     return rc;
 }
