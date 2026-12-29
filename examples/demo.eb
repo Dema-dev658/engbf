@@ -1,0 +1,26 @@
+# English Extended Brainfuck (engbf) 종합 예제
+
+# 1. 사칙연산 계산
+CALC "(10 + 20) * 3 - 6 / 2"
+
+# 2. 메모 파일 생성 및 이어쓰기 + 읽기
+NOTE "memo_test.txt" "첫 번째 메모입니다."
+NOTE "memo_test.txt" "engbf로 메모를 저장했습니다!"
+READ "memo_test.txt"
+
+# 3. 간단한 HTML 웹사이트 생성
+WEB "index_demo.html" "<!DOCTYPE html><html><head><meta charset='utf-8'><title>engbf</title></head><body><h1>Hello from engbf!</h1></body></html>"
+
+# 4. 기본 영어 Brainfuck 루프로 문자 'A' (ASCII 65) 출력
+# cell[0] = 6, cell[1] = cell[1] + 10 per loop => 60, then +5 => 65 ('A')
+UP UP UP UP UP UP
+LOOP
+    RIGHT
+    UP UP UP UP UP UP UP UP UP UP
+    LEFT
+    DOWN
+END
+RIGHT
+UP UP UP UP UP
+SHOW
+CALC "0"

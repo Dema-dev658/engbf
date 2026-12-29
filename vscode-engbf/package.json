@@ -1,0 +1,30 @@
+{
+  "name": "engbf-lang",
+  "displayName": "English Extended Brainfuck (engbf)",
+  "description": "Syntax highlighting for engbf (.eb) files",
+  "version": "1.0.0",
+  "publisher": "engbf",
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "engbf",
+        "aliases": ["engbf", "English Extended Brainfuck"],
+        "extensions": [".eb"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "engbf",
+        "scopeName": "source.engbf",
+        "path": "./syntaxes/engbf.tmLanguage.json"
+      }
+    ]
+  }
+}

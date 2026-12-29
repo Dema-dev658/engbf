@@ -1,0 +1,11 @@
+# Build artifacts
+engbf
+*.o
+*.obj
+*.log
+*.tmp
+
+# Example runtime outputs
+memo_test.txt
+index_demo.html
+*.out

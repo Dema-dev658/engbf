@@ -1,0 +1,9 @@
+# 외부 프로그램 실행 및 Discord 웹훅 테스트 예제
+# 실제 웹훅 테스트 시 아래 URL을 본인 Discord 웹훅 주소로 바꾸고 주석을 해제하세요.
+
+# 1. Python / Node.js 등 외부 스크립트 실행
+RUN "python3 -c \"print('Hello from external Python bot!')\""
+RUN "node -e \"console.log('Hello from external Node.js bot!')\""
+
+# 2. Discord 웹훅 전송 예시 (실제 URL 입력 후 주석 해제)
+# BOT "https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN" "engbf에서 보낸 테스트 메시지입니다!"
