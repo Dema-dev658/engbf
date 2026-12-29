@@ -866,9 +866,9 @@ static int run_repl(void) {
             }
         }
 
-        /* Append line to pending buffer */
+        /* Append line (with newline) to pending buffer */
         size_t add_len = strlen(line);
-        char *grown = (char *)realloc(buffer, buf_len + add_len + 1);
+        char *grown = (char *)realloc(buffer, buf_len + add_len + 2);
         if (!grown) {
             fprintf(stderr, "Error: Out of memory in REPL\n");
             free(buffer);
@@ -876,8 +876,10 @@ static int run_repl(void) {
             return 1;
         }
         buffer = grown;
-        memcpy(buffer + buf_len, line, add_len + 1);
+        memcpy(buffer + buf_len, line, add_len);
         buf_len += add_len;
+        buffer[buf_len++] = '\n';
+        buffer[buf_len] = '\0';
 
         loop_depth += count_loop_balance(line);
         if (loop_depth < 0) {
