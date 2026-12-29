@@ -1,5 +1,6 @@
 # Build artifacts
 engbf
+engbf.exe
 *.o
 *.obj
 *.log
