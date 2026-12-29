@@ -3,17 +3,28 @@
     "lineComment": "#"
   },
   "brackets": [
-    ["(", ")"],
-    ["\"", "\""]
+    ["{", "}"],
+    ["[", "]"],
+    ["(", ")"]
   ],
   "autoClosingPairs": [
+    ["{", "}"],
+    ["[", "]"],
     ["(", ")"],
-    ["\"", "\""]
+    ["\"", "\""],
+    ["'", "'"]
   ],
   "surroundingPairs": [
+    ["{", "}"],
+    ["[", "]"],
     ["(", ")"],
-    ["\"", "\""]
+    ["\"", "\""],
+    ["'", "'"]
   ],
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*(if|elif|else|for|while|def|class|try|except|finally)\\b.*:\\s*(#.*)?$",
+    "decreaseIndentPattern": "^\\s*(elif|else|except|finally)\\b.*:\\s*(#.*)?$"
+  },
   "folding": {
     "markers": {
       "start": "^\\s*(?i:LOOP)\\b",

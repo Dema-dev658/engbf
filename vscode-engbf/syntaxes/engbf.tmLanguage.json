@@ -3,32 +3,60 @@
   "name": "engbf",
   "scopeName": "source.engbf",
   "patterns": [
-    {
-      "include": "#comments"
-    },
-    {
-      "include": "#strings"
-    },
-    {
-      "include": "#keywords"
-    },
-    {
-      "include": "#numbers"
-    }
+    { "include": "#comments" },
+    { "include": "#fstrings" },
+    { "include": "#strings" },
+    { "include": "#keywords" },
+    { "include": "#constants" },
+    { "include": "#builtins" },
+    { "include": "#legacy" },
+    { "include": "#numbers" },
+    { "include": "#operators" }
   ],
   "repository": {
     "comments": {
       "name": "comment.line.number-sign.engbf",
       "match": "#.*$"
     },
-    "strings": {
-      "name": "string.quoted.double.engbf",
-      "begin": "\"",
+    "fstrings": {
+      "name": "string.quoted.double.fstring.engbf",
+      "begin": "\\b[fF]\"",
       "end": "\"",
       "patterns": [
         {
           "name": "constant.character.escape.engbf",
           "match": "\\\\."
+        },
+        {
+          "name": "meta.embedded.expression.engbf",
+          "begin": "\\{",
+          "end": "\\}",
+          "patterns": [
+            { "include": "#constants" },
+            { "include": "#numbers" },
+            { "include": "#builtins" }
+          ]
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.engbf",
+          "begin": "\"\"\"",
+          "end": "\"\"\""
+        },
+        {
+          "name": "string.quoted.double.engbf",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [{ "name": "constant.character.escape.engbf", "match": "\\\\." }]
+        },
+        {
+          "name": "string.quoted.single.engbf",
+          "begin": "'",
+          "end": "'",
+          "patterns": [{ "name": "constant.character.escape.engbf", "match": "\\\\." }]
         }
       ]
     },
@@ -36,6 +64,26 @@
       "patterns": [
         {
           "name": "keyword.control.engbf",
+          "match": "\\b(if|elif|else|while|for|in|break|continue|pass|return|try|except|finally|raise|as)\\b"
+        },
+        {
+          "name": "keyword.other.engbf",
+          "match": "\\b(def|class|import|from|and|or|not)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "name": "constant.language.engbf",
+      "match": "\\b(True|False|None)\\b"
+    },
+    "builtins": {
+      "name": "support.function.builtin.engbf",
+      "match": "\\b(print|input|len|type|int|float|str|bool|list|dict|range|abs|min|max|sum|round|open|system|os|json|time|random|math|http|web)\\b"
+    },
+    "legacy": {
+      "patterns": [
+        {
+          "name": "keyword.control.legacy.engbf",
           "match": "\\b(?i:LOOP|END)\\b"
         },
         {
@@ -51,6 +99,10 @@
     "numbers": {
       "name": "constant.numeric.engbf",
       "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+    },
+    "operators": {
+      "name": "keyword.operator.engbf",
+      "match": "(==|!=|<=|>=|\\+=|-=|\\*=|/=|//|\\*\\*|[+\\-*/%=<>])"
     }
   }
 }

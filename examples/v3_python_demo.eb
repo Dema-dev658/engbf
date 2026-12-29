@@ -1,0 +1,102 @@
+# engbf v3.0 종합 자체 검수 테스트 (Python-level + Legacy Brainfuck)
+
+print("=== 1. Variables, f-string, list, dict ===")
+name = "engbf"
+ver = 3
+print(f"Hello {name} v{ver}.0!")
+
+a, b = 10, 20
+a += 5
+print(f"a={a}, b={b}, pow={2 ** 5}, floordiv={7 // 2}")
+
+nums = [3, 1, 4, 1, 5]
+nums.append(9)
+nums.sort()
+print(f"sorted={nums}, slice={nums[1:4]}, pop={nums.pop()}, len={len(nums)}")
+
+user = {"name": "Alice", "age": 25}
+user["role"] = "dev"
+print(f"get={user.get('name')}, keys={user.keys()}, has_age={'age' in user}")
+
+s = "  hello world  ".strip().upper().replace("WORLD", "ENGBF")
+print(s)
+print("-".join(["a", "b", "c"]))
+
+print("=== 2. if / elif / else, for / while / range ===")
+score = 85
+if score >= 90:
+    print("A")
+elif score >= 80:
+    print("B")
+else:
+    print("C")
+
+total = 0
+for i in range(1, 6):
+    total += i
+print(f"for_sum={total}")
+
+w = 0
+while w < 3:
+    w += 1
+print(f"while_done={w}")
+
+print("=== 3. def + default arg + recursion ===")
+def greet(who, prefix="Hi"):
+    return f"{prefix}, {who}!"
+
+def fact(n):
+    if n <= 1:
+        return 1
+    return n * fact(n - 1)
+
+print(greet("Kim"))
+print(greet("Kim", "Welcome"))
+print(f"fact(5)={fact(5)}")
+
+print("=== 4. class OOP ===")
+class Person:
+    def __init__(self, name, age):
+        self.name = name
+        self.age = age
+    def greet(self):
+        return f"I am {self.name}, {self.age} years old."
+
+p = Person("Dev", 22)
+print(p.name)
+print(p.greet())
+
+print("=== 5. try / except / finally ===")
+try:
+    bad = 10 / 0
+except Exception as e:
+    print(f"caught={e}")
+finally:
+    print("finally_ok")
+
+print("=== 6. json, math, random, file I/O ===")
+data = {"lang": "engbf", "version": 3}
+jstr = json.dumps(data)
+parsed = json.loads(jstr)
+print(f"json={parsed['lang']} {parsed['version']}")
+print(f"math={math.sqrt(16)}, floor={math.floor(3.9)}, ceil={math.ceil(3.1)}")
+rval = random.randint(1, 10)
+print(f"rand_in_range={rval >= 1 and rval <= 10}")
+
+f = open("v3_tmp_test.txt", "w")
+f.write("engbf v3 file ok")
+f.close()
+f2 = open("v3_tmp_test.txt", "r")
+print(f"file={f2.read()}")
+f2.close()
+os.remove("v3_tmp_test.txt")
+
+print("=== 7. Legacy Brainfuck & v1/v2 commands ===")
+CALC "(10 + 20) * 3"
+UP UP UP UP UP UP
+LOOP
+    RIGHT UP UP UP UP UP UP UP UP UP UP UP LEFT DOWN
+END
+RIGHT SHOW
+print("")
+print("=== ALL V3 TESTS DONE ===")
